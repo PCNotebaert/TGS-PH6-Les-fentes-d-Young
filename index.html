@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fentes d'Young — Simulation Interactive d'Interférences Lumineuses</title>
+    <!-- Chargement de Tailwind CSS pour un design moderne et réactif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b1120;
+            color: #e2e8f0;
+        }
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Style personnalisé pour les curseurs (sliders) */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            background: #1e293b;
+            height: 0.4rem;
+            border-radius: 9999px;
+            border: 1px solid #334155;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -5px;
+            background-color: #38bdf8;
+            height: 1rem;
+            width: 1rem;
+            border-radius: 9999px;
+            border: 2px solid #0f172a;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        /* Empêcher le défilement lors du glisser sur l'écran tactile */
+        canvas {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- En-tête de l'application -->
+    <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-20 px-4 py-3 sm:px-6">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center shadow-inner">
+                    <svg class="w-5 h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M2 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0" stroke-linecap="round"/>
+                        <path d="M2 12c2 4 4 4 6 0s4-4 6 0 4 4 6 0" stroke-linecap="round" stroke-opacity="0.4"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Interférences lumineuses — Fentes d'Young</h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">Animation interactive : déplacez le point <strong class="text-amber-400">P</strong> sur l'écran pour observer la superposition des ondes</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="btnPlayPause" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-medium flex items-center gap-1.5 transition shadow-lg shadow-sky-900/30">
+                    <svg id="iconPause" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+                    <svg id="iconPlay" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    <span id="txtPlayPause">Pause</span>
+                </button>
+                <button id="btnReset" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-sm font-medium transition">
+                    Réinitialiser
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenu principal : Canvas à gauche, Panneau de contrôle & mesures à droite -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-5 grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+        
+        <!-- Zone de simulation (8 colonnes sur grand écran) -->
+        <section class="xl:col-span-8 flex flex-col gap-3">
+            <!-- Conteneur du Canvas principal -->
+            <div class="relative rounded-2xl border border-slate-800 bg-[#050811] shadow-2xl overflow-hidden">
+                <!-- Bandeau supérieur discret d'indication -->
+                <div class="absolute top-3 left-3 z-10 flex flex-wrap gap-2 pointer-events-none">
+                    <span class="px-2.5 py-1 rounded-full bg-slate-900/80 border border-slate-700/80 text-[11px] text-slate-300 backdrop-blur">
+                        Astuce : cliquez ou glissez directement sur l'écran à droite pour déplacer <strong class="text-amber-400">P</strong>
+                    </span>
+                </div>
+
+                <div id="canvasWrapper" class="w-full h-[460px] sm:h-[520px] lg:h-[560px]">
+                    <canvas id="simCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+                </div>
+            </div>
+
+            <!-- Graphe de superposition en temps réel (en dessous du canvas principal) -->
+            <div id="superpositionPanel" class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 shadow-xl">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        Superposition des ondes au point P sur l'écran
+                    </h2>
+                    <div class="flex flex-wrap items-center gap-3 text-xs">
+                        <span class="flex items-center gap-1.5 text-slate-300"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span> Onde de S₁ : y₁(t)</span>
+                        <span class="flex items-center gap-1.5 text-slate-300"><span class="w-3 h-0.5 bg-emerald-400 inline-block"></span> Onde de S₂ : y₂(t)</span>
+                        <span class="flex items-center gap-1.5 font-semibold text-amber-300"><span class="w-4 h-1 bg-amber-400 rounded inline-block"></span> Résultante : y₁ + y₂</span>
+                    </div>
+                </div>
+                <div class="w-full h-[140px] sm:h-[160px] rounded-xl overflow-hidden border border-slate-800 bg-[#050811]">
+                    <canvas id="waveCanvas" class="w-full h-full block"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Panneau de contrôle et grandeurs physiques (4 colonnes sur grand écran) -->
+        <aside class="xl:col-span-4 flex flex-col gap-4">
+
+            <!-- Badge d'état de l'interférence -->
+            <div id="statusCard" class="rounded-2xl border p-4 transition-colors duration-200 bg-emerald-950/40 border-emerald-500/40">
+                <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-1">État au point P</div>
+                <div id="statusTitle" class="text-lg font-bold text-emerald-300">Interférence CONSTRUCTIVE</div>
+                <div id="statusSubtitle" class="text-sm text-emerald-200/80 mt-0.5">Ondes en phase — Frange brillante (intensité maximale)</div>
+                
+                <!-- Boutons d'accrochage rapide -->
+                <div class="mt-3 pt-3 border-t border-slate-700/50 flex flex-wrap gap-2">
+                    <button id="btnSnapConstructive" class="flex-1 px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-200 text-xs font-medium transition">
+                        ★ Frange brillante la + proche
+                    </button>
+                    <button id="btnSnapDestructive" class="flex-1 px-2.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 text-rose-200 text-xs font-medium transition">
+                        ● Frange sombre la + proche
+                    </button>
+                </div>
+            </div>
+
+            <!-- Paramètres physiques interactifs -->
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 shadow-xl flex flex-col gap-4">
+                <h2 class="text-sm font-semibold text-white uppercase tracking-wider border-b border-slate-800 pb-2">Paramètres expérimentaux</h2>
+
+                <!-- Position y sur l'écran -->
+                <div>
+                    <div class="flex justify-between items-center text-sm mb-1.5">
+                        <label for="sliderY" class="font-medium text-amber-300">Position du point P (<span class="italic">y</span>)</label>
+                        <span id="valY" class="font-mono-num text-amber-300 font-semibold">0.0 mm</span>
+                    </div>
+                    <input id="sliderY" type="range" min="-20" max="20" step="0.1" value="0" class="w-full">
+                    <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                        <span>-20 mm</span>
+                        <span class="cursor-pointer hover:text-slate-300" id="lblCenterY">Centre (y = 0)</span>
+                        <span>+20 mm</span>
+                    </div>
+                </div>
+
+                <!-- Longueur d'onde λ -->
+                <div>
+                    <div class="flex justify-between items-center text-sm mb-1.5">
+                        <label for="sliderLambda" class="font-medium text-slate-200">Longueur d'onde (<span class="italic">λ</span>)</label>
+                        <div class="flex items-center gap-2">
+                            <span id="colorSwatch" class="w-3.5 h-3.5 rounded-full border border-white/30 inline-block"></span>
+                            <span id="valLambda" class="font-mono-num text-white font-semibold">580 nm</span>
+                        </div>
+                    </div>
+                    <input id="sliderLambda" type="range" min="380" max="750" step="5" value="580" class="w-full">
+                    <div class="h-1.5 w-full rounded-full mt-1.5 opacity-80" style="background: linear-gradient(to right, #8b00ff, #0000ff, #00ffff, #00ff00, #ffff00, #ff7f00, #ff0000);"></div>
+                </div>
+
+                <!-- Écart entre les fentes a -->
+                <div>
+                    <div class="flex justify-between items-center text-sm mb-1.5">
+                        <label for="sliderA" class="font-medium text-slate-200">Écart entre les fentes (<span class="italic">a</span>)</label>
+                        <span id="valA" class="font-mono-num text-white font-semibold">0.20 mm</span>
+                    </div>
+                    <input id="sliderA" type="range" min="0.05" max="0.50" step="0.01" value="0.20" class="w-full">
+                </div>
+
+                <!-- Distance fentes-écran D -->
+                <div>
+                    <div class="flex justify-between items-center text-sm mb-1.5">
+                        <label for="sliderD" class="font-medium text-slate-200">Distance fentes–écran (<span class="italic">D</span>)</label>
+                        <span id="valD" class="font-mono-num text-white font-semibold">1.50 m</span>
+                    </div>
+                    <input id="sliderD" type="range" min="0.50" max="3.00" step="0.05" value="1.50" class="w-full">
+                </div>
+
+                <!-- Options d'affichage -->
+                <div class="pt-2 border-t border-slate-800 flex flex-col gap-2.5 text-sm">
+                    <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                        <input id="chkWavefronts" type="checkbox" checked class="w-4 h-4 rounded border-slate-600 text-sky-500 bg-slate-800 focus:ring-sky-500">
+                        <span class="text-slate-300">Afficher les fronts d'onde circulaires (S₁ et S₂)</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                        <input id="chkSuperposition" type="checkbox" checked class="w-4 h-4 rounded border-slate-600 text-sky-500 bg-slate-800 focus:ring-sky-500">
+                        <span class="text-slate-300">Afficher le graphe de superposition en P</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Mesures et formules pédagogiques -->
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 shadow-xl">
+                <h2 class="text-sm font-semibold text-white uppercase tracking-wider border-b border-slate-800 pb-2 mb-3">Grandeurs physiques en P</h2>
+                
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-2.5">
+                        <div class="text-[11px] text-slate-400">Différence de marche <span class="italic">δ</span></div>
+                        <div id="readoutDelta" class="font-mono-num text-sm sm:text-base font-semibold text-sky-300 mt-0.5">0.00 µm</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">δ = |S₂P − S₁P| ≈ a·y / D</div>
+                    </div>
+
+                    <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-2.5">
+                        <div class="text-[11px] text-slate-400">Rapport <span class="italic">δ / λ</span></div>
+                        <div id="readoutRatio" class="font-mono-num text-sm sm:text-base font-semibold text-amber-300 mt-0.5">0.00</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">k entier = brillante</div>
+                    </div>
+
+                    <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-2.5">
+                        <div class="text-[11px] text-slate-400">Déphasage <span class="italic">Δφ</span></div>
+                        <div id="readoutPhase" class="font-mono-num text-sm sm:text-base font-semibold text-purple-300 mt-0.5">0.00 rad</div>
+                        <div id="readoutPhasePi" class="text-[10px] text-slate-500 mt-0.5">0.00 π rad</div>
+                    </div>
+
+                    <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-2.5">
+                        <div class="text-[11px] text-slate-400">Interfrange <span class="italic">i</span></div>
+                        <div id="readoutI" class="font-mono-num text-sm sm:text-base font-semibold text-emerald-300 mt-0.5">4.35 mm</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">i = λ·D / a</div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <script>
+        /**
+         * Convertit une longueur d'onde en nanomètres (380 - 750 nm) en couleur RGB réaliste.
+         * Utilisé pour colorer le laser, les ondes et la figure d'interférence sur l'écran.
+         */
+        function wavelengthToRGB(wavelength) {
+            let R = 0, G = 0, B = 0, alpha = 1;
+            if (wavelength >= 380 && wavelength < 440) {
+                R = -(wavelength - 440) / (440 - 380);
+                G = 0;
+                B = 1;
+            } else if (wavelength >= 440 && wavelength < 490) {
+                R = 0;
+                G = (wavelength - 440) / (490 - 440);
+                B = 1;
+            } else if (wavelength >= 490 && wavelength < 510) {
+                R = 0;
+                G = 1;
+                B = -(wavelength - 510) / (510 - 490);
+            } else if (wavelength >= 510 && wavelength < 580) {
+                R = (wavelength - 510) / (580 - 510);
+                G = 1;
+                B = 0;
+            } else if (wavelength >= 580 && wavelength < 645) {
+                R = 1;
+                G = -(wavelength - 645) / (645 - 580);
+                B = 0;
+            } else if (wavelength >= 645 && wavelength <= 750) {
+                R = 1;
+                G = 0;
+                B = 0;
+            }
+
+            // Atténuation aux extrémités du spectre visible
+            if (wavelength >= 380 && wavelength < 420) {
+                alpha = 0.35 + 0.65 * (wavelength - 380) / (420 - 380);
+            } else if (wavelength >= 700 && wavelength <= 750) {
+                alpha = 0.35 + 0.65 * (750 - wavelength) / (750 - 700);
+            } else {
+                alpha = 1.0;
+            }
+
+            const gamma = 0.8;
+            const to255 = (c) => c === 0 ? 0 : Math.round(255 * Math.pow(c * alpha, gamma));
+            return { r: to255(R), g: to255(G), b: to255(B) };
+        }
+
+        function rgbString(c, a = 1) {
+            return `rgba(${c.r}, ${c.g}, ${c.b}, ${a})`;
+        }
+
+        // --- État global de la simulation ---
+        const state = {
+            lambdaNm: 580,       // Longueur d'onde en nm
+            aMm: 0.20,           // Écart entre les fentes en mm
+            dM: 1.50,            // Distance fentes-écran en m
+            yMm: 0.0,            // Position verticale du point P sur l'écran en mm
+            showWavefronts: true,
+            showSuperposition: true,
+            playing: true,
+            phaseTime: 0         // Phase temporelle de l'animation
+        };
+
+        // Références DOM
+        const simCanvas = document.getElementById('simCanvas');
+        const simCtx = simCanvas.getContext('2d');
+        const waveCanvas = document.getElementById('waveCanvas');
+        const waveCtx = waveCanvas.getContext('2d');
+
+        const sliderY = document.getElementById('sliderY');
+        const sliderLambda = document.getElementById('sliderLambda');
+        const sliderA = document.getElementById('sliderA');
+        const sliderD = document.getElementById('sliderD');
+        const chkWavefronts = document.getElementById('chkWavefronts');
+        const chkSuperposition = document.getElementById('chkSuperposition');
+        const btnPlayPause = document.getElementById('btnPlayPause');
+        const btnReset = document.getElementById('btnReset');
+        const btnSnapConstructive = document.getElementById('btnSnapConstructive');
+        const btnSnapDestructive = document.getElementById('btnSnapDestructive');
+        const superpositionPanel = document.getElementById('superpositionPanel');
+
+        // Dimensions logiques du canvas principal
+        let canvasW = 900, canvasH = 520;
+        let screenGeom = { x: 0, top: 0, bottom: 0, centerY: 0, maxYMm: 20 };
+        let isDraggingP = false;
+
+        /**
+         * Redimensionne proprement les deux canvas pour les écrans haute densité (Retina/HiDPI).
+         */
+        function resizeCanvases() {
+            const dpr = window.devicePixelRatio || 1;
+            const wrapper = document.getElementById('canvasWrapper');
+            canvasW = wrapper.clientWidth;
+            canvasH = wrapper.clientHeight;
+            simCanvas.width = Math.round(canvasW * dpr);
+            simCanvas.height = Math.round(canvasH * dpr);
+            simCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            if (waveCanvas.parentElement) {
+                const wW = waveCanvas.parentElement.clientWidth;
+                const wH = waveCanvas.parentElement.clientHeight;
+                waveCanvas.width = Math.round(wW * dpr);
+                waveCanvas.height = Math.round(wH * dpr);
+                waveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvases);
+
+        /**
+         * Calcule les grandeurs physiques exactes (approximation de Fraunhofer δ ≈ a·y / D).
+         */
+        function computePhysics() {
+            const lambdaM = state.lambdaNm * 1e-9;
+            const aM = state.aMm * 1e-3;
+            const dM = state.dM;
+            const yM = state.yMm * 1e-3;
+
+            const interfrangeM = (lambdaM * dM) / aM;
+            const interfrangeMm = interfrangeM * 1e3;
+
+            // Différence de marche algébrique et absolue
+            const deltaM = (aM * yM) / dM;
+            const absDeltaUm = Math.abs(deltaM) * 1e6;
+
+            // Rapport δ / λ
+            const ratio = Math.abs(deltaM) / lambdaM;
+
+            // Déphasage Δφ = 2π δ / λ
+            const phaseRad = (2 * Math.PI * deltaM) / lambdaM;
+            const phasePi = phaseRad / Math.PI;
+
+            // Intensité relative cos²(π * δ / λ)
+            const intensity = Math.pow(Math.cos((Math.PI * deltaM) / lambdaM), 2);
+
+            return {
+                interfrangeMm,
+                deltaM,
+                absDeltaUm,
+                ratio,
+                phaseRad,
+                phasePi,
+                intensity
+            };
+        }
+
+        /**
+         * Met à jour les textes et le badge d'état pédagogique dans le panneau latéral.
+         */
+        function updateReadouts() {
+            const phys = computePhysics();
+            const rgb = wavelengthToRGB(state.lambdaNm);
+
+            document.getElementById('valY').textContent = `${state.yMm >= 0 ? '+' : ''}${state.yMm.toFixed(1)} mm`;
+            document.getElementById('valLambda').textContent = `${state.lambdaNm} nm`;
+            document.getElementById('colorSwatch').style.backgroundColor = rgbString(rgb, 1);
+            document.getElementById('valA').textContent = `${state.aMm.toFixed(2)} mm`;
+            document.getElementById('valD').textContent = `${state.dM.toFixed(2)} m`;
+
+            document.getElementById('readoutDelta').textContent = `${phys.absDeltaUm.toFixed(2)} µm`;
+            document.getElementById('readoutRatio').textContent = phys.ratio.toFixed(2);
+            document.getElementById('readoutPhase').textContent = `${Math.abs(phys.phaseRad).toFixed(2)} rad`;
+            document.getElementById('readoutPhasePi').textContent = `${Math.abs(phys.phasePi).toFixed(2)} π rad`;
+            document.getElementById('readoutI').textContent = `${phys.interfrangeMm.toFixed(2)} mm`;
+
+            const card = document.getElementById('statusCard');
+            const title = document.getElementById('statusTitle');
+            const subtitle = document.getElementById('statusSubtitle');
+
+            if (phys.intensity >= 0.94) {
+                card.className = 'rounded-2xl border p-4 transition-colors duration-200 bg-emerald-950/50 border-emerald-500/50';
+                title.className = 'text-lg font-bold text-emerald-300';
+                title.textContent = 'Interférence CONSTRUCTIVE';
+                const k = Math.round(phys.ratio);
+                subtitle.className = 'text-sm text-emerald-200/80 mt-0.5';
+                subtitle.textContent = `Ondes en phase (δ ≈ ${k}·λ) — Frange brillante`;
+            } else if (phys.intensity <= 0.06) {
+                card.className = 'rounded-2xl border p-4 transition-colors duration-200 bg-rose-950/50 border-rose-500/50';
+                title.className = 'text-lg font-bold text-rose-300';
+                title.textContent = 'Interférence DESTRUCTIVE';
+                const k = Math.floor(phys.ratio);
+                subtitle.className = 'text-sm text-rose-200/80 mt-0.5';
+                subtitle.textContent = `En opposition de phase (δ ≈ (${k} + ½)·λ) — Frange sombre`;
+            } else {
+                card.className = 'rounded-2xl border p-4 transition-colors duration-200 bg-amber-950/40 border-amber-500/40';
+                title.className = 'text-lg font-bold text-amber-300';
+                title.textContent = 'Interférence intermédiaire';
+                subtitle.className = 'text-sm text-amber-200/80 mt-0.5';
+                subtitle.textContent = `Déphasage partiel — Luminosité : ${Math.round(phys.intensity * 100)}%`;
+            }
+        }
+
+        /**
+         * Dessine une onde sinusoïdale le long du segment allant de (x1, y1) à (x2, y2).
+         * Permet de visualiser clairement la phase d'arrivée des deux rayons au point P.
+         */
+        function drawRayWave(ctx, x1, y1, x2, y2, kVis, phaseOffset, color, amplitude, lineWidth = 2.2) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const dist = Math.hypot(dx, dy);
+            const ux = dx / dist;
+            const uy = dy / dist;
+            const nx = -uy;
+            const ny = ux;
+
+            // Ligne directrice discrète
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+            ctx.setLineDash([4, 4]);
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Courbe sinusoïdale
+            ctx.beginPath();
+            const steps = Math.max(80, Math.floor(dist / 2));
+            for (let i = 0; i <= steps; i++) {
+                const s = (i / steps) * dist;
+                // Le déphasage à l'arrivée correspond à la phase physique calculée
+                const wave = Math.sin(kVis * (s - dist) + phaseOffset - state.phaseTime) * amplitude;
+                const px = x1 + ux * s + nx * wave;
+                const py = y1 + uy * s + ny * wave;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.strokeStyle = color;
+            ctx.lineWidth = lineWidth;
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        /**
+         * Boucle de rendu du Canvas principal (banc optique complet).
+         */
+        function drawMainSimulation() {
+            const ctx = simCtx;
+            const w = canvasW;
+            const h = canvasH;
+            const rgb = wavelengthToRGB(state.lambdaNm);
+            const phys = computePhysics();
+
+            // Fond noir laboratoire
+            ctx.fillStyle = '#050811';
+            ctx.fillRect(0, 0, w, h);
+
+            // Géométrie du banc optique (relative à la taille du canvas)
+            const centerY = h * 0.50;
+            const laserX = Math.max(46, w * 0.08);
+            const barrierX = Math.max(170, w * 0.30);
+            const screenX = Math.min(w - 95, w * 0.80);
+            const screenTop = 58;
+            const screenBottom = h - 46;
+            const screenHeight = screenBottom - screenTop;
+
+            // Mémoriser pour la gestion de la souris / tactile
+            screenGeom = { x: screenX, top: screenTop, bottom: screenBottom, centerY, maxYMm: 20 };
+
+            // Écartement visuel des deux fentes sur le schéma (proportionnel à a, lisible en classe)
+            const halfSlitPx = 28 + (state.aMm - 0.05) / (0.50 - 0.05) * 34;
+            const s1 = { x: barrierX, y: centerY - halfSlitPx };
+            const s2 = { x: barrierX, y: centerY + halfSlitPx };
+
+            // Position visuelle du point P sur l'écran
+            const pY = centerY - (state.yMm / screenGeom.maxYMm) * (screenHeight * 0.46);
+
+            // Axe optique central (en pointillés)
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(laserX, centerY);
+            ctx.lineTo(screenX + 20, centerY);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+            ctx.setLineDash([6, 6]);
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.restore();
+
+            // 1. Ondes planes entre la source et les deux fentes
+            const visLambdaPx = 18 + ((state.lambdaNm - 380) / (750 - 380)) * 22;
+            const kVis = (2 * Math.PI) / visLambdaPx;
+
+            // Faisceau lumineux d'arrière-plan
+            const beamGrad = ctx.createLinearGradient(laserX, centerY, barrierX, centerY);
+            beamGrad.addColorStop(0, rgbString(rgb, 0.28));
+            beamGrad.addColorStop(1, rgbString(rgb, 0.12));
+            ctx.fillStyle = beamGrad;
+            ctx.fillRect(laserX + 20, centerY - halfSlitPx - 18, barrierX - laserX - 20, (halfSlitPx + 18) * 2);
+
+            // Fronts d'onde plans qui avancent
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(laserX + 20, centerY - halfSlitPx - 20, barrierX - laserX - 20, (halfSlitPx + 20) * 2);
+            ctx.clip();
+            const phasePx = ((state.phaseTime / (2 * Math.PI)) * visLambdaPx) % visLambdaPx;
+            ctx.strokeStyle = rgbString(rgb, 0.55);
+            ctx.lineWidth = 2;
+            for (let x = laserX + 20 + phasePx; x < barrierX; x += visLambdaPx) {
+                ctx.beginPath();
+                ctx.moveTo(x, centerY - halfSlitPx - 22);
+                ctx.lineTo(x, centerY + halfSlitPx + 22);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 2. Fronts d'onde circulaires émis par S1 et S2 (optionnels)
+            if (state.showWavefronts) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(barrierX, 0, screenX - barrierX, h);
+                ctx.clip();
+                const maxR = Math.hypot(screenX - barrierX, h * 0.7);
+                for (let r = phasePx; r < maxR; r += visLambdaPx) {
+                    const fade = Math.max(0.03, 0.24 * (1 - r / maxR));
+                    ctx.strokeStyle = rgbString(rgb, fade);
+                    ctx.lineWidth = 1.3;
+                    ctx.beginPath();
+                    ctx.arc(s1.x, s1.y, r, -Math.PI / 2, Math.PI / 2);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(s2.x, s2.y, r, -Math.PI / 2, Math.PI / 2);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            // 3. Trajets d'ondes sinusoïdales de S1→P et S2→P
+            // La phase relative à l'arrivée en P reflète la vraie différence de phase physique Δφ
+            const physicalPhase = (2 * Math.PI * phys.deltaM) / (state.lambdaNm * 1e-9);
+            drawRayWave(ctx, s1.x, s1.y, screenX, pY, kVis, -physicalPhase / 2, '#38bdf8', 7, 2.2);
+            drawRayWave(ctx, s2.x, s2.y, screenX, pY, kVis, +physicalPhase / 2, '#34d399', 7, 2.2);
+
+            // 4. Dessin de la source laser à gauche
+            ctx.save();
+            ctx.fillStyle = '#1e293b';
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(laserX - 30, centerY - 22, 54, 44, 8);
+            ctx.fill();
+            ctx.stroke();
+            // Lentille / émetteur coloré
+            ctx.fillStyle = rgbString(rgb, 1);
+            ctx.shadowColor = rgbString(rgb, 0.9);
+            ctx.shadowBlur = 12;
+            ctx.fillRect(laserX + 20, centerY - 8, 6, 16);
+            ctx.restore();
+
+            // Libellé Source
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '600 12px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Source (Laser)', laserX - 3, centerY + 42);
+            ctx.fillStyle = rgbString(rgb, 0.95);
+            ctx.font = '500 11px JetBrains Mono, monospace';
+            ctx.fillText(`λ = ${state.lambdaNm} nm`, laserX - 3, centerY + 57);
+
+            // 5. Dessin de la barrière opaque avec les deux fentes S1 et S2
+            const slitGap = 12;
+            ctx.fillStyle = '#334155';
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 1;
+            // Partie haute
+            ctx.fillRect(barrierX - 5, screenTop - 16, 10, (s1.y - slitGap / 2) - (screenTop - 16));
+            // Partie centrale
+            ctx.fillRect(barrierX - 5, s1.y + slitGap / 2, 10, (s2.y - slitGap / 2) - (s1.y + slitGap / 2));
+            // Partie basse
+            ctx.fillRect(barrierX - 5, s2.y + slitGap / 2, 10, (screenBottom + 16) - (s2.y + slitGap / 2));
+
+            // Lueur dans les fentes
+            ctx.fillStyle = rgbString(rgb, 0.9);
+            ctx.fillRect(barrierX - 3, s1.y - slitGap / 2, 6, slitGap);
+            ctx.fillRect(barrierX - 3, s2.y - slitGap / 2, 6, slitGap);
+
+            // Libellés S1 et S2
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = '700 12px Inter, sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText('S₁', barrierX - 10, s1.y + 4);
+            ctx.fillStyle = '#34d399';
+            ctx.fillText('S₂', barrierX - 10, s2.y + 4);
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '500 11px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Fentes d\'Young', barrierX, screenBottom + 34);
+
+            // 6. Dessin de l'écran d'observation avec la figure d'interférence réelle I(y) = I0 cos²(...)
+            const bandW = 24;
+            ctx.fillStyle = '#020617';
+            ctx.fillRect(screenX, screenTop, bandW, screenHeight);
+
+            const stepPx = 1;
+            const lambdaM = state.lambdaNm * 1e-9;
+            const aM = state.aMm * 1e-3;
+            for (let py = screenTop; py <= screenBottom; py += stepPx) {
+                const yMmHere = ((centerY - py) / (screenHeight * 0.46)) * screenGeom.maxYMm;
+                const yMHere = yMmHere * 1e-3;
+                const intensity = Math.pow(Math.cos((Math.PI * aM * yMHere) / (lambdaM * state.dM)), 2);
+                ctx.fillStyle = rgbString(rgb, intensity);
+                ctx.fillRect(screenX, py, bandW, stepPx + 0.5);
+            }
+            // Cadre de l'écran
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(screenX, screenTop, bandW, screenHeight);
+
+            // Courbe d'intensité I(y) tracée à droite de l'écran
+            ctx.beginPath();
+            const curveBaseX = screenX + bandW + 8;
+            const curveMaxW = 46;
+            for (let py = screenTop; py <= screenBottom; py += 2) {
+                const yMmHere = ((centerY - py) / (screenHeight * 0.46)) * screenGeom.maxYMm;
+                const yMHere = yMmHere * 1e-3;
+                const intensity = Math.pow(Math.cos((Math.PI * aM * yMHere) / (lambdaM * state.dM)), 2);
+                const cx = curveBaseX + intensity * curveMaxW;
+                if (py === screenTop) ctx.moveTo(cx, py);
+                else ctx.lineTo(cx, py);
+            }
+            ctx.strokeStyle = rgbString(rgb, 0.85);
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '600 12px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Écran', screenX + bandW / 2, screenBottom + 34);
+            ctx.font = '500 10px Inter, sans-serif';
+            ctx.fillText('I(y)', curveBaseX + curveMaxW / 2, screenTop - 10);
+
+            // 7. Indicateur du point de focus P sur l'écran
+            const isConstructive = phys.intensity >= 0.94;
+            const isDestructive = phys.intensity <= 0.06;
+            const pColor = isConstructive ? '#34d399' : (isDestructive ? '#fb7185' : '#fbbf24');
+
+            ctx.save();
+            // Ligne horizontale sur l'écran
+            ctx.beginPath();
+            ctx.moveTo(screenX - 4, pY);
+            ctx.lineTo(curveBaseX + curveMaxW + 4, pY);
+            ctx.strokeStyle = pColor;
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([3, 3]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Point P lumineux
+            ctx.beginPath();
+            ctx.arc(screenX, pY, 7, 0, Math.PI * 2);
+            ctx.fillStyle = pColor;
+            ctx.shadowColor = pColor;
+            ctx.shadowBlur = 12;
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Étiquette P
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = pColor;
+            ctx.font = '700 13px Inter, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('P', curveBaseX + curveMaxW + 6, pY + 4);
+            ctx.restore();
+        }
+
+        /**
+         * Dessine le graphe de superposition temporelle y1(t), y2(t) et y1(t) + y2(t) au point P.
+         */
+        function drawSuperpositionGraph() {
+            if (!state.showSuperposition) return;
+            const w = waveCanvas.parentElement.clientWidth;
+            const h = waveCanvas.parentElement.clientHeight;
+            const ctx = waveCtx;
+            const midY = h / 2;
+            const amp = h * 0.21;
+
+            ctx.fillStyle = '#050811';
+            ctx.fillRect(0, 0, w, h);
+
+            // Grille légère
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, midY);
+            ctx.lineTo(w, midY);
+            ctx.stroke();
+
+            const phys = computePhysics();
+            const deltaPhi = (2 * Math.PI * phys.deltaM) / (state.lambdaNm * 1e-9);
+            const periodsVisible = 3.5;
+
+            const drawCurve = (fn, color, width, dash = []) => {
+                ctx.save();
+                ctx.beginPath();
+                ctx.setLineDash(dash);
+                for (let x = 0; x <= w; x += 2) {
+                    const angle = (x / w) * periodsVisible * 2 * Math.PI - state.phaseTime;
+                    const y = midY - fn(angle);
+                    if (x === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.strokeStyle = color;
+                ctx.lineWidth = width;
+                ctx.stroke();
+                ctx.restore();
+            };
+
+            drawCurve((a) => Math.sin(a - deltaPhi / 2) * amp, 'rgba(56, 189, 248, 0.85)', 1.8, [5, 3]);
+            drawCurve((a) => Math.sin(a + deltaPhi / 2) * amp, 'rgba(52, 211, 153, 0.85)', 1.8, [5, 3]);
+            drawCurve((a) => (Math.sin(a - deltaPhi / 2) + Math.sin(a + deltaPhi / 2)) * amp, '#fbbf24', 3.0);
+        }
+
+        // --- Boucle d'animation ---
+        let lastTime = 0;
+        function animate(now) {
+            if (!lastTime) lastTime = now;
+            const dt = (now - lastTime) / 1000;
+            lastTime = now;
+
+            if (state.playing) {
+                state.phaseTime += dt * 3.8;
+            }
+
+            drawMainSimulation();
+            drawSuperpositionGraph();
+            requestAnimationFrame(animate);
+        }
+
+        // --- Gestion des interactions utilisateur ---
+        function setYFromPointer(clientY) {
+            const rect = simCanvas.getBoundingClientRect();
+            const py = clientY - rect.top;
+            const screenHeight = screenGeom.bottom - screenGeom.top;
+            const rawYMm = ((screenGeom.centerY - py) / (screenHeight * 0.46)) * screenGeom.maxYMm;
+            state.yMm = Math.max(-20, Math.min(20, Math.round(rawYMm * 10) / 10));
+            sliderY.value = state.yMm;
+            updateReadouts();
+        }
+
+        simCanvas.addEventListener('pointerdown', (e) => {
+            const rect = simCanvas.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            // Zone interactive autour de l'écran d'observation
+            if (px >= screenGeom.x - 45) {
+                isDraggingP = true;
+                simCanvas.setPointerCapture(e.pointerId);
+                setYFromPointer(e.clientY);
+            }
+        });
+
+        simCanvas.addEventListener('pointermove', (e) => {
+            if (isDraggingP) setYFromPointer(e.clientY);
+        });
+
+        simCanvas.addEventListener('pointerup', () => {
+            isDraggingP = false;
+        });
+
+        sliderY.addEventListener('input', (e) => {
+            state.yMm = parseFloat(e.target.value);
+            updateReadouts();
+        });
+
+        sliderLambda.addEventListener('input', (e) => {
+            state.lambdaNm = parseInt(e.target.value, 10);
+            updateReadouts();
+        });
+
+        sliderA.addEventListener('input', (e) => {
+            state.aMm = parseFloat(e.target.value);
+            updateReadouts();
+        });
+
+        sliderD.addEventListener('input', (e) => {
+            state.dM = parseFloat(e.target.value);
+            updateReadouts();
+        });
+
+        document.getElementById('lblCenterY').addEventListener('click', () => {
+            state.yMm = 0;
+            sliderY.value = 0;
+            updateReadouts();
+        });
+
+        chkWavefronts.addEventListener('change', (e) => {
+            state.showWavefronts = e.target.checked;
+        });
+
+        chkSuperposition.addEventListener('change', (e) => {
+            state.showSuperposition = e.target.checked;
+            superpositionPanel.style.display = e.target.checked ? 'block' : 'none';
+            if (e.target.checked) resizeCanvases();
+        });
+
+        btnSnapConstructive.addEventListener('click', () => {
+            const phys = computePhysics();
+            const k = Math.round(state.yMm / phys.interfrangeMm);
+            const target = Math.max(-20, Math.min(20, k * phys.interfrangeMm));
+            state.yMm = Math.round(target * 100) / 100;
+            sliderY.value = state.yMm;
+            updateReadouts();
+        });
+
+        btnSnapDestructive.addEventListener('click', () => {
+            const phys = computePhysics();
+            const k = Math.round(state.yMm / phys.interfrangeMm - 0.5);
+            const target = Math.max(-20, Math.min(20, (k + 0.5) * phys.interfrangeMm));
+            state.yMm = Math.round(target * 100) / 100;
+            sliderY.value = state.yMm;
+            updateReadouts();
+        });
+
+        btnPlayPause.addEventListener('click', () => {
+            state.playing = !state.playing;
+            document.getElementById('iconPause').classList.toggle('hidden', !state.playing);
+            document.getElementById('iconPlay').classList.toggle('hidden', state.playing);
+            document.getElementById('txtPlayPause').textContent = state.playing ? 'Pause' : 'Lecture';
+        });
+
+        btnReset.addEventListener('click', () => {
+            state.lambdaNm = 580;
+            state.aMm = 0.20;
+            state.dM = 1.50;
+            state.yMm = 0.0;
+            state.showWavefronts = true;
+            state.showSuperposition = true;
+            state.playing = true;
+            sliderLambda.value = 580;
+            sliderA.value = 0.20;
+            sliderD.value = 1.50;
+            sliderY.value = 0;
+            chkWavefronts.checked = true;
+            chkSuperposition.checked = true;
+            superpositionPanel.style.display = 'block';
+            document.getElementById('iconPause').classList.remove('hidden');
+            document.getElementById('iconPlay').classList.add('hidden');
+            document.getElementById('txtPlayPause').textContent = 'Pause';
+            resizeCanvases();
+            updateReadouts();
+        });
+
+        // Initialisation au chargement de la page
+        window.onload = function () {
+            resizeCanvases();
+            updateReadouts();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
