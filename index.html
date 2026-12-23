@@ -200,6 +200,10 @@
                         <input id="chkSuperposition" type="checkbox" checked class="w-4 h-4 rounded border-slate-600 text-sky-500 bg-slate-800 focus:ring-sky-500">
                         <span class="text-slate-300">Afficher le graphe de superposition en P</span>
                     </label>
+                    <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                        <input id="chkInterfrange" type="checkbox" checked class="w-4 h-4 rounded border-slate-600 text-sky-500 bg-slate-800 focus:ring-sky-500">
+                        <span class="text-slate-300">Afficher la flèche de l'interfrange (<span class="italic font-semibold text-emerald-300">i</span>)</span>
+                    </label>
                 </div>
             </div>
 
@@ -295,6 +299,7 @@
             yMm: 0.0,            // Position verticale du point P sur l'écran en mm
             showWavefronts: true,
             showSuperposition: true,
+            showInterfrange: true,
             playing: true,
             phaseTime: 0         // Phase temporelle de l'animation
         };
@@ -311,6 +316,7 @@
         const sliderD = document.getElementById('sliderD');
         const chkWavefronts = document.getElementById('chkWavefronts');
         const chkSuperposition = document.getElementById('chkSuperposition');
+        const chkInterfrange = document.getElementById('chkInterfrange');
         const btnPlayPause = document.getElementById('btnPlayPause');
         const btnReset = document.getElementById('btnReset');
         const btnSnapConstructive = document.getElementById('btnSnapConstructive');
@@ -667,6 +673,62 @@
             ctx.font = '500 10px Inter, sans-serif';
             ctx.fillText('I(y)', curveBaseX + curveMaxW / 2, screenTop - 10);
 
+            // 6b. Flèche double-sens indiquant l'interfrange i (entre la frange k=0 et k=1)
+            if (state.showInterfrange) {
+                const iMm = phys.interfrangeMm;
+                const y0 = centerY; // Frange brillante centrale (k = 0)
+                const y1 = centerY - (iMm / screenGeom.maxYMm) * (screenHeight * 0.46); // Première frange brillante (k = 1)
+                const arrowX = curveBaseX + curveMaxW + 18;
+
+                // Afficher seulement si la frange k=1 est dans les limites visibles de l'écran
+                if (y1 >= screenTop - 4 && y0 - y1 >= 6) {
+                    ctx.save();
+                    ctx.strokeStyle = '#34d399';
+                    ctx.fillStyle = '#34d399';
+                    ctx.lineWidth = 1.6;
+
+                    // Petits repères horizontaux en pointillés depuis les deux maxima de la courbe I(y)
+                    ctx.setLineDash([2, 3]);
+                    ctx.strokeStyle = 'rgba(52, 211, 153, 0.5)';
+                    ctx.beginPath();
+                    ctx.moveTo(curveBaseX + curveMaxW * 0.2, y0);
+                    ctx.lineTo(arrowX + 5, y0);
+                    ctx.moveTo(curveBaseX + curveMaxW * 0.2, y1);
+                    ctx.lineTo(arrowX + 5, y1);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    // Tige verticale de la flèche double-sens
+                    ctx.strokeStyle = '#34d399';
+                    ctx.beginPath();
+                    ctx.moveTo(arrowX, y0);
+                    ctx.lineTo(arrowX, y1);
+                    ctx.stroke();
+
+                    // Pointe du haut (vers y1)
+                    ctx.beginPath();
+                    ctx.moveTo(arrowX, y1);
+                    ctx.lineTo(arrowX - 4, y1 + 6);
+                    ctx.lineTo(arrowX + 4, y1 + 6);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Pointe du bas (vers y0)
+                    ctx.beginPath();
+                    ctx.moveTo(arrowX, y0);
+                    ctx.lineTo(arrowX - 4, y0 - 6);
+                    ctx.lineTo(arrowX + 4, y0 - 6);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Étiquette "i" centrée le long de la flèche
+                    ctx.font = '700 13px Inter, sans-serif';
+                    ctx.textAlign = 'left';
+                    ctx.fillText('i', arrowX + 7, (y0 + y1) / 2 + 4);
+                    ctx.restore();
+                }
+            }
+
             // 7. Indicateur du point de focus P sur l'écran
             const isConstructive = phys.intensity >= 0.94;
             const isDestructive = phys.intensity <= 0.06;
@@ -832,13 +894,8 @@
             if (e.target.checked) resizeCanvases();
         });
 
-        btnSnapConstructive.addEventListener('click', () => {
-            const phys = computePhysics();
-            const k = Math.round(state.yMm / phys.interfrangeMm);
-            const target = Math.max(-20, Math.min(20, k * phys.interfrangeMm));
-            state.yMm = Math.round(target * 100) / 100;
-            sliderY.value = state.yMm;
-            updateReadouts();
+        chkInterfrange.addEventListener('change', (e) => {
+            state.showInterfrange = e.target.checked;
         });
 
         btnSnapDestructive.addEventListener('click', () => {
@@ -864,6 +921,7 @@
             state.yMm = 0.0;
             state.showWavefronts = true;
             state.showSuperposition = true;
+            state.showInterfrange = true;
             state.playing = true;
             sliderLambda.value = 580;
             sliderA.value = 0.20;
@@ -871,6 +929,7 @@
             sliderY.value = 0;
             chkWavefronts.checked = true;
             chkSuperposition.checked = true;
+            chkInterfrange.checked = true;
             superpositionPanel.style.display = 'block';
             document.getElementById('iconPause').classList.remove('hidden');
             document.getElementById('iconPlay').classList.add('hidden');
